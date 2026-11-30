@@ -30,5 +30,22 @@ export default defineConfig({
         changeOrigin: true
       }
     }
+  },
+  // 单元测试配置（vitest 直接复用上面的 plugins 与 @ 别名，
+  // 所以模板里的 el-* 组件在测试中会被同样地按需解析，不用额外配置）
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.spec.js'],
+    setupFiles: ['./src/test/setup.js'],
+    // 组件里的样式不影响断言，跳过 CSS 处理可以显著提速
+    css: false,
+    restoreMocks: true,
+    server: {
+      deps: {
+        // 按需引入插件会给 element-plus 的导入追加 .css 文件，
+        // 只有让 vitest 也走 vite 的转换管线（inline）才能正确处理这些 css 导入
+        inline: [/element-plus/]
+      }
+    }
   }
 })

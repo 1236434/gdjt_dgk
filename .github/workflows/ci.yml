@@ -65,7 +65,7 @@ jobs:
           if-no-files-found: ignore
 
   frontend:
-    name: 前端 lint 与构建
+    name: 前端 lint、单测与构建
     runs-on: ubuntu-latest
 
     steps:
@@ -86,6 +86,10 @@ jobs:
       - name: 代码检查
         working-directory: frontend
         run: npm run lint
+
+      - name: 单元测试
+        working-directory: frontend
+        run: npm run test
 
       - name: 生产构建
         working-directory: frontend

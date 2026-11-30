@@ -36,7 +36,9 @@ dgk/
 │   └── src/
 │       ├── router/           路由与角色守卫（全部懒加载）
 │       ├── stores/           Pinia 登录态
+│       ├── test/             测试环境补齐（jsdom 缺的 ResizeObserver / matchMedia）
 │       ├── utils/            请求封装（超时 / 上传 / 下载）、格式化、学期、密码策略
+│       │   └── __tests__/    Vitest 用例
 │       └── views/            登录 / 注册 / 选课 / 课表 / 成绩 / 看板 / 教务 / 成绩管理 /
 │                             学期管理 / 用户管理 / 操作审计 / 个人中心 / 404
 ├── database/
@@ -44,7 +46,7 @@ dgk/
 │   ├── seed.sql             演示数据（INSERT IGNORE，可反复执行）
 │   ├── reset-local.sql      本地清库（⚠️ 会 DROP 全部表）
 │   └── migration/           已有库的增量升级脚本（v2 教师与先修、v3 成绩、v4 账号状态、v5 审计、v6 学期维度、v7 学期字典、v8 重修留痕）
-├── .github/workflows/ci.yml  CI：后端集成测试 + 前端 lint / build
+├── .github/workflows/ci.yml  CI：后端集成测试 + 前端 lint / 单测 / build
 └── docker-compose.yml
 ```
 
@@ -321,6 +323,21 @@ TEST_DB_PASSWORD=你的密码 mvn test
 - `SemesterServiceTest` — 新增学期与自动展示名、重复 409、格式与日期区间校验、切换当前学期后全局生效且只有一个当前学期、当前学期不可删、有课程的学期不可删、只在课程里出现的学期可补登记
 - `AuditCleanupTest` — 超出保留期的审计被删除且保留期内不受影响、保留期为 0 时一条都不删
 - `TraceIdFilterTest` — 缺省时生成 16 位编号、合法入站编号沿用、非法入站编号（含换行）重新生成、请求期间 MDC 可读且结束后被清理
+
+### 前端
+
+```bash
+cd frontend
+npm run test        # 跑一次（CI 用这个）
+npm run test:watch  # 开发时监听
+```
+
+用 Vitest + jsdom，复用 `vite.config.js` 的插件与 `@` 别名，所以模板里的 `el-*` 组件在测试里同样按需解析 —— 不用为测试单独维护一套组件注册。覆盖（4 个文件、22 个用例）：
+
+- `format.spec.js` — 时间安排格式化、空值与越界星期不产生 `undefined`
+- `password.spec.js` — 密码规则接受 / 拒绝的边界，与后端 `PasswordPolicy` 对齐
+- `term.spec.js` — 学期文案格式化、字典优先、缺失时按编码兜底、进程内缓存与强制刷新、接口全挂时降级不崩
+- `MyGrades.spec.js` — 统计数字取自后端汇总（防止前端自己累加把重修学分算两遍）、重修显示次数、无重修时不显示噪音、导出走正确接口
 - `RetakeTest` — 挂科后可跨学期重修并标记、同学期重复选仍 409、已及格刷分受开关控制（关闭时提示带分数、不落选课记录）、关闭开关不影响挂科重修、学分按课程编号去重、成绩明细与成绩单标注修读次数、按学期筛选后修读次数不回退
 
 ## 代码检查与 CI
