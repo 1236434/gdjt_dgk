@@ -93,6 +93,9 @@ course:
     max-credits: ${MAX_CREDITS:30}
     # 先修课成绩及格线：成绩表中先修课最高分达到该值才视为「已修」
     passing-score: ${PASSING_SCORE:60}
+    # 已及格后是否允许再选同一门课（刷分）。
+    # false 只拦「已及格」，挂科重修始终允许，否则学生拿不到学分、无法毕业。
+    allow-retake-after-pass: ${ALLOW_RETAKE_AFTER_PASS:true}
     # 选课开放窗口，格式 2026-09-01T08:00:00，留空表示不限制
     enroll-start: ${ENROLL_START:}
     enroll-end: ${ENROLL_END:}

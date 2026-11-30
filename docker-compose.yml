@@ -38,6 +38,8 @@ services:
       CURRENT_TERM: "2025-2026-1"
       # 先修课成绩及格线，先修课最高分达到该值才视为已修
       PASSING_SCORE: "60"
+      # 已及格后是否允许再选同一门课（刷分）。false 只拦已及格，挂科重修始终允许
+      ALLOW_RETAKE_AFTER_PASS: "true"
       # 选课开放窗口，留空表示不限制
       ENROLL_START: ""
       ENROLL_END: ""

@@ -13,6 +13,7 @@ import com.example.course.dto.GradeFormRequest;
 import com.example.course.dto.GradeImportError;
 import com.example.course.dto.GradeImportResult;
 import com.example.course.dto.GradeRow;
+import com.example.course.dto.GradeSummary;
 import com.example.course.dto.GradeView;
 import com.example.course.dto.StudentOption;
 import com.example.course.entity.Course;
@@ -23,6 +24,7 @@ import com.example.course.mapper.CourseMapper;
 import com.example.course.mapper.UserMapper;
 import com.example.course.service.AuditService;
 import com.example.course.service.GradeService;
+import com.example.course.support.GradeStats;
 import com.example.course.support.TermFormat;
 import com.example.course.support.TermSupport;
 import lombok.RequiredArgsConstructor;
@@ -185,8 +187,22 @@ public class GradeServiceImpl implements GradeService {
 
     @Override
     public List<GradeView> listByStudent(Long studentId, String term) {
-        return courseGradeMapper.selectRowsByStudent(studentId, trimToNull(term))
-                .stream().map(this::toView).toList();
+        // 修读次数必须基于该学生的全部历史成绩来计算：
+        // 如果先按学期过滤再编号，学生会看到「本学期重修 CS101」显示成第 1 次，
+        // 因为这条记录在过滤后成了孤例。所以先查全量、编号，最后再按学期筛选。
+        List<GradeView> all = GradeStats.assignAttemptNumbers(
+                courseGradeMapper.selectRowsByStudent(studentId, null)
+                        .stream().map(this::toView).toList());
+        String filter = trimToNull(term);
+        if (filter == null) {
+            return all;
+        }
+        return all.stream().filter(view -> filter.equals(view.getTerm())).toList();
+    }
+
+    @Override
+    public GradeSummary getStudentSummary(Long studentId, String term) {
+        return GradeStats.summarize(listByStudent(studentId, term), selectionProperties.getPassingScore());
     }
 
     @Override
@@ -216,40 +232,45 @@ public class GradeServiceImpl implements GradeService {
                 .thenComparing(view -> view.getCourseCode() == null ? "" : view.getCourseCode()));
 
         StringBuilder csv = new StringBuilder("\uFEFF")
-                .append("学期,课程编号,课程名称,学分,成绩,是否及格,录入时间\r\n");
-        BigDecimal earnedCredit = BigDecimal.ZERO;
-        BigDecimal weightedSum = BigDecimal.ZERO;
-        BigDecimal averageCreditBase = BigDecimal.ZERO;
+                .append("学期,课程编号,课程名称,学分,成绩,是否及格,修读次数,录入时间\r\n");
 
         for (GradeView grade : grades) {
             String passedText = grade.isPassed() ? "及格" : "不及格";
+            String attemptText = grade.getAttemptNo() == null
+                    ? ""
+                    : (grade.isRetake() ? "第 " + grade.getAttemptNo() + " 次（重修）" : "第 1 次");
             csv.append(csvCell(TermFormat.display(grade.getTerm()))).append(',')
                     .append(csvCell(grade.getCourseCode())).append(',')
                     .append(csvCell(grade.getCourseName())).append(',')
                     .append(csvCell(grade.getCredit())).append(',')
                     .append(csvCell(grade.getScore())).append(',')
                     .append(csvCell(passedText)).append(',')
+                    .append(csvCell(attemptText)).append(',')
                     .append(csvCell(grade.getCreatedAt() == null ? "" : grade.getCreatedAt().format(TIME_FORMATTER)))
                     .append("\r\n");
-            if (grade.isPassed() && grade.getCredit() != null && grade.getScore() != null) {
-                earnedCredit = earnedCredit.add(grade.getCredit());
-                weightedSum = weightedSum.add(grade.getScore().multiply(grade.getCredit()));
-                averageCreditBase = averageCreditBase.add(grade.getCredit());
-            }
         }
 
-        // 汇总行放在同一个 CSV 里，学生导一次就能直接贴给需要的人，不用自己拿计算器算
+        // 汇总口径按课程编号去重：重修不会把同一门课的学分算两遍。
+        // 明细行保留每次考试，汇总行只认每门课的最好成绩，两者口径差异在下面两行里说清楚。
+        GradeSummary summary = GradeStats.summarize(grades, selectionProperties.getPassingScore());
         csv.append("\r\n")
                 .append(csvCell("成绩单统计")).append(',')
                 .append(csvCell("课程数")).append(',')
-                .append(csvCell(grades.size())).append(',')
+                .append(csvCell(summary.getCourseCount())).append(',')
                 .append(csvCell("已修学分")).append(',')
-                .append(csvCell(earnedCredit.stripTrailingZeros().toPlainString())).append(',')
+                .append(csvCell(summary.getEarnedCredits().stripTrailingZeros().toPlainString())).append(',')
                 .append(csvCell("加权平均分")).append(',')
-                .append(csvCell(averageCreditBase.compareTo(BigDecimal.ZERO) > 0
-                        ? weightedSum.divide(averageCreditBase, 2, RoundingMode.HALF_UP)
-                                .stripTrailingZeros().toPlainString()
-                        : "—"))
+                .append(csvCell(summary.getWeightedAverage() == null
+                        ? "—"
+                        : summary.getWeightedAverage().stripTrailingZeros().toPlainString()))
+                .append("\r\n")
+                .append(csvCell("成绩单说明")).append(',')
+                .append(csvCell("记录条数")).append(',')
+                .append(csvCell(summary.getAttempts())).append(',')
+                .append(csvCell("重修门数")).append(',')
+                .append(csvCell(summary.getRetakeCourses())).append(',')
+                .append(csvCell("统计口径")).append(',')
+                .append(csvCell("按课程编号去重，取每门课最高分"))
                 .append("\r\n");
         return csv.toString();
     }
@@ -568,7 +589,8 @@ public class GradeServiceImpl implements GradeService {
     private GradeView toView(GradeRow row) {
         return new GradeView(row.getId(), row.getStudentId(), row.getStudentUsername(),
                 row.getStudentName(), row.getCourseId(), row.getCourseCode(), row.getCourseName(),
-                row.getCredit(), row.getTerm(), row.getScore(), passed(row.getScore()), row.getCreatedAt());
+                row.getCredit(), row.getTerm(), row.getScore(), passed(row.getScore()),
+                row.getCreatedAt(), null);
     }
 
     private boolean passed(BigDecimal score) {

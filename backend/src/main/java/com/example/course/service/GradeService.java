@@ -3,6 +3,7 @@ package com.example.course.service;
 import com.example.course.common.PageResult;
 import com.example.course.dto.GradeFormRequest;
 import com.example.course.dto.GradeImportResult;
+import com.example.course.dto.GradeSummary;
 import com.example.course.dto.GradeView;
 import com.example.course.dto.StudentOption;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,6 +46,15 @@ public interface GradeService {
      * @param term 学期，为空表示全部学期（跨学期看成绩是学生端的常态）
      */
     List<GradeView> listByStudent(Long studentId, String term);
+
+    /**
+     * 学生成绩汇总：按课程编号去重后的课程数、已修学分、加权平均分与重修门数。
+     *
+     * <p>必须由后端算：重修会让同一门课出现多条成绩，前端各自累加必然算出「学分翻倍」。
+     *
+     * @param term 学期，为空表示全部学期
+     */
+    GradeSummary getStudentSummary(Long studentId, String term);
 
     /**
      * 学生成绩单导出（CSV，按学期正序 + 课程编号排序，末尾附已修学分与加权平均分）。

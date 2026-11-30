@@ -3,6 +3,7 @@ package com.example.course.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.course.dto.GradeAttempt;
 import com.example.course.dto.GradeRow;
 import com.example.course.dto.MissingPrerequisiteRow;
 import com.example.course.entity.CourseGrade;
@@ -40,6 +41,29 @@ public interface CourseGradeMapper extends BaseMapper<CourseGrade> {
             + "<if test='term != null and term != \"\"'> AND g.term = #{term} </if>"
             + "<if test='teacherId != null'> AND c.teacher_id = #{teacherId} </if>"
             + "</where>";
+
+    /**
+     * 某学生在某个课程编号上的修读历史（跨学期合并）：成绩条数与历史最高分。
+     *
+     * <p>按 course_code 关联而不是 course_id：同一门课每学期是一条新的 course 记录，
+     * 按 id 统计会把「跨学期重修」误判成首次修读。
+     *
+     * <p>不过滤 {@code c.deleted = 0}：旧学期的开课记录被软删除后，成绩依然证明这门课修过，
+     * 否则重修判定会突然倒退回「首次修读」。
+     */
+    @Select("SELECT COUNT(*) AS attemptCount, MAX(g.score) AS bestScore "
+            + "FROM course_grade g JOIN course c ON c.id = g.course_id "
+            + "WHERE g.student_id = #{studentId} AND c.course_code = #{courseCode}")
+    GradeAttempt selectAttemptHistory(@Param("studentId") Long studentId,
+                                      @Param("courseCode") String courseCode);
+
+    /**
+     * 该学生修读过的全部课程编号（有任何成绩记录即算），用于「我的已选课程」打重修标记。
+     */
+    @Select("SELECT DISTINCT c.course_code "
+            + "FROM course_grade g JOIN course c ON c.id = g.course_id "
+            + "WHERE g.student_id = #{studentId}")
+    List<String> selectAttemptedCourseCodes(@Param("studentId") Long studentId);
 
     /**
      * 该学生缺少的先修课：先修课成绩的最高分低于及格线（或完全没有成绩）。

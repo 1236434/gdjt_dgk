@@ -10,7 +10,11 @@
               <el-option v-for="item in terms" :key="item" :label="labelOf(item)" :value="item" />
             </el-select>
             <span class="hint">
-              共 {{ grades.length }} 条 · 及格 {{ passedCount }} 门 · 已修 {{ passedCredits }} 学分
+              {{ summary.attempts }} 条成绩 · {{ summary.courseCount }} 门课
+              · 及格 {{ summary.passedCourses }} 门 · 已修 {{ earnedCreditsText }} 学分
+              <template v-if="summary.retakeCourses > 0">
+                · 重修 {{ summary.retakeCourses }} 门
+              </template>
               · 及格线 {{ policy.passingScore }} 分
             </span>
             <el-button size="small" :loading="exporting" @click="exportGrades">
@@ -39,6 +43,12 @@
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="修读次数" width="110">
+          <template #default="{ row }">
+            <el-tag v-if="row.retake" type="warning" size="small">第 {{ row.attemptNo }} 次</el-tag>
+            <span v-else class="hint">第 1 次</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="createdAt" label="录入时间" width="180" />
         <template #empty>
           <el-empty description="还没有成绩记录，成绩由教务录入后会显示在这里" />
@@ -47,6 +57,8 @@
 
       <div class="footnote">
         先修课是否「已修」按成绩判定：先修课有 {{ policy.passingScore }} 分及以上的成绩才能选后续课程。
+        已修学分与及格门数按<b>课程编号去重</b>统计（重修只算一次，取最高分），
+        上方「条数」则是每次考试都算一条。
         「导出成绩单」导的是全部学期的完整记录，不受上方学期筛选影响。
       </div>
     </el-card>
@@ -67,11 +79,23 @@ const term = ref('')
 const labelOf = ref(formatTerm)
 const policy = ref({ passingScore: 60 })
 
-const passedGrades = computed(() => grades.value.filter((item) => item.passed))
-const passedCount = computed(() => passedGrades.value.length)
-const passedCredits = computed(() =>
-  passedGrades.value.reduce((sum, item) => sum + Number(item.credit || 0), 0)
-)
+/**
+ * 汇总由后端算：重修会让同一门课出现多条成绩，
+ * 前端自己累加会把「已修学分」算重（修两次 4 学分课 → 8 学分）。
+ */
+const summary = ref({
+  courseCount: 0,
+  passedCourses: 0,
+  earnedCredits: 0,
+  weightedAverage: null,
+  attempts: 0,
+  retakeCourses: 0
+})
+
+const earnedCreditsText = computed(() => {
+  const value = Number(summary.value.earnedCredits || 0)
+  return Number.isFinite(value) ? String(Number(value.toFixed(2))) : '0'
+})
 
 function formatScore(score) {
   const value = Number(score)
@@ -91,8 +115,12 @@ async function loadGrades() {
   try {
     // 不选学期表示看全部：学生查历史成绩（重修、往届）是常态，默认不筛选
     const suffix = term.value ? `?term=${encodeURIComponent(term.value)}` : ''
-    const data = await request(`/grades/my${suffix}`)
-    grades.value = Array.isArray(data) ? data : []
+    const [list, stats] = await Promise.all([
+      request(`/grades/my${suffix}`),
+      request(`/grades/my/summary${suffix}`)
+    ])
+    grades.value = Array.isArray(list) ? list : []
+    if (stats) summary.value = stats
   } catch (error) {
     ElMessage.error(error.message || '成绩加载失败')
   } finally {

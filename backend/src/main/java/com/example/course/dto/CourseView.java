@@ -1,6 +1,7 @@
 package com.example.course.dto;
 
 import com.example.course.entity.Course;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -45,6 +46,15 @@ public class CourseView {
 
     /** 先修课程，选课前即可看到，避免选完才被拒 */
     private List<PrerequisiteView> prerequisites = new ArrayList<>();
+
+    /**
+     * 是否为重修：该课程编号此前已有成绩记录。
+     *
+     * <p>只在「我的已选课程」接口填充；课程列表 / 教务端保持 {@code null} 且不下发该字段，
+     * 避免课程列表为了一个标记多查一次成绩表。
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean retake;
 
     public static CourseView from(Course course, List<ScheduleView> schedules,
                                   List<PrerequisiteView> prerequisites) {

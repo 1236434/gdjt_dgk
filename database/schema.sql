@@ -106,6 +106,9 @@ CREATE TABLE IF NOT EXISTS enrollment (
     student_id BIGINT UNSIGNED NOT NULL COMMENT '学生ID（user.id）',
     course_id BIGINT UNSIGNED NOT NULL COMMENT '课程ID',
     status TINYINT NOT NULL DEFAULT 1 COMMENT '选课状态：1-已选 / 0-已退选',
+    -- 重修：同一课程编号此前已有成绩记录（跨学期重选时由选课服务写入）。
+    -- 留痕而不是实时算，是因为「当时为什么允许他选」属于审计事实，不能被事后改成绩改变。
+    retake TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否重修：选课时该课程编号已有成绩记录',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '选课时间',
     cancelled_at DATETIME DEFAULT NULL COMMENT '退选时间',
     active_key VARCHAR(64) DEFAULT NULL COMMENT '有效选课唯一键（应用层维护）',

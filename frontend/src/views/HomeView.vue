@@ -116,7 +116,12 @@
       </template>
       <el-table :data="myCourses" border style="width: 100%">
         <el-table-column prop="courseCode" label="课程编号" width="120" />
-        <el-table-column prop="name" label="课程名称" min-width="140" />
+        <el-table-column label="课程名称" min-width="160">
+          <template #default="{ row }">
+            {{ row.name }}
+            <el-tag v-if="row.retake" type="warning" size="small" class="retake-tag">重修</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="teacher" label="教师" width="100" />
         <el-table-column label="上课时间" min-width="240">
           <template #default="{ row }">
@@ -363,6 +368,10 @@ onMounted(async () => {
 
 .prereq-tag {
   margin: 2px 4px 2px 0;
+}
+
+.retake-tag {
+  margin-left: 6px;
 }
 
 .schedule-line {

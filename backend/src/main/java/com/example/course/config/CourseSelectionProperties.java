@@ -37,6 +37,18 @@ public class CourseSelectionProperties {
     private BigDecimal passingScore = new BigDecimal("60");
 
     /**
+     * 已经及格（历史最高分 ≥ {@link #passingScore}）后是否还允许再选同一门课。
+     *
+     * <p>两种真实场景都要考虑：
+     * <ul>
+     *   <li>挂科后重修 —— 必须允许，否则学生拿不到这门课的学分；</li>
+     *   <li>及格后刷分 —— 各校政策不一：有的允许（取最高分），有的禁止（避免学生刷绩点）。</li>
+     * </ul>
+     * 所以拆成开关：关掉只影响「已及格」，不影响挂科重修。
+     */
+    private boolean allowRetakeAfterPass = true;
+
+    /**
      * 选课开放时间，ISO-8601 格式（如 2026-09-01T08:00:00），留空表示不限制开始时间。
      */
     private String enrollStart = "";

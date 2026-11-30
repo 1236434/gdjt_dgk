@@ -39,4 +39,17 @@ public class GradeView {
     private boolean passed;
 
     private LocalDateTime createdAt;
+
+    /**
+     * 第几次修读同一课程编号（按学期先后编号，从 1 开始）。
+     *
+     * <p>教务端成绩列表不填（{@code null}）：那里是「一条成绩一条记录」的视角，
+     * 算修读次数需要对每个学生每门课全表聚合，代价高而用处小；学生成绩单才需要。
+     */
+    private Integer attemptNo;
+
+    /** 是否重修（第 2 次及以后修读），由 {@link #attemptNo} 推导，前端不必自己判断 */
+    public boolean isRetake() {
+        return attemptNo != null && attemptNo > 1;
+    }
 }

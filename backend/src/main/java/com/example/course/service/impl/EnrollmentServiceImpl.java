@@ -7,6 +7,7 @@ import com.example.course.common.ResultCode;
 import com.example.course.config.CourseSelectionProperties;
 import com.example.course.dto.CourseView;
 import com.example.course.dto.EnrollmentPolicy;
+import com.example.course.dto.GradeAttempt;
 import com.example.course.dto.MissingPrerequisiteRow;
 import com.example.course.entity.Course;
 import com.example.course.entity.Enrollment;
@@ -87,30 +88,43 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             throw new BusinessException(ResultCode.CONFLICT.getCode(), "不能重复选择同一门课程");
         }
 
-        // 3. 先修课程校验：把缺失的全部一次性返回，学生不用逐门试
+        // 3. 重修判定：该课程编号此前是否有成绩记录。
+        //    重修本身是合法的（挂科必须能重修），但「已及格还来选」属于刷分，
+        //    是否允许由配置决定 —— 两类场景不能用一个开关粗暴处理。
+        GradeAttempt history = courseGradeMapper.selectAttemptHistory(studentId, course.getCourseCode());
+        boolean retake = history != null && history.getAttemptCount() != null && history.getAttemptCount() > 0;
+        if (retake && isPassedScore(history.getBestScore())
+                && !selectionProperties.isAllowRetakeAfterPass()) {
+            throw new BusinessException(ResultCode.CONFLICT.getCode(),
+                    "该课程已修过且已及格（最高 " + plain(history.getBestScore())
+                            + " 分），当前不允许刷分重修");
+        }
+
+        // 4. 先修课程校验：把缺失的全部一次性返回，学生不用逐门试
         checkPrerequisites(studentId, courseId);
 
-        // 4. 容量校验
+        // 5. 容量校验
         if (course.getSelectedCount() == null || course.getCapacity() == null
                 || course.getSelectedCount() >= course.getCapacity()) {
             throw new BusinessException(ResultCode.CONFLICT.getCode(), "课程名额已满");
         }
 
-        // 5. 时间冲突校验：一条 SQL 完成区间重叠判定，并直接拿回冲突课程名
+        // 6. 时间冲突校验：一条 SQL 完成区间重叠判定，并直接拿回冲突课程名
         String conflictCourseName = courseScheduleMapper.findConflictCourseName(studentId, courseId);
         if (conflictCourseName != null) {
             throw new BusinessException(ResultCode.CONFLICT.getCode(),
                     "与已选课程「" + conflictCourseName + "」的上课时间冲突");
         }
 
-        // 6. 学分上限校验
+        // 7. 学分上限校验
         checkCreditLimit(studentId, course);
 
-        // 7. 新增 ACTIVE 记录，并原子增加已选人数
+        // 8. 新增 ACTIVE 记录，并原子增加已选人数
         Enrollment enrollment = new Enrollment();
         enrollment.setStudentId(studentId);
         enrollment.setCourseId(courseId);
         enrollment.setStatus(EnrollmentStatus.ACTIVE.getValue());
+        enrollment.setRetake(retake ? 1 : 0);
         enrollment.setCreatedAt(LocalDateTime.now());
         enrollment.setActiveKey(studentId + "-" + courseId);
         try {
@@ -179,7 +193,14 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .orderByAsc(Course::getId);
         // 选课记录挂在课程上，课程带学期，所以按课程学期过滤即可
         termSupport.applyScope(query, StringUtils.hasText(term) ? term : termSupport.current());
-        return courseViewAssembler.assemble(courseMapper.selectList(query));
+        List<CourseView> views = courseViewAssembler.assemble(courseMapper.selectList(query));
+        // 重修标记给前端展示用：该课程编号此前有任何成绩记录即算重修。
+        // 这里按当前成绩实时判断（而不是读 enrollment.retake）：学生关心的是「这门课我修过没有」，
+        // 不是「当初选课时算不算重修」，两者在教务改过分后可能不一致。
+        java.util.Set<String> attempted =
+                new java.util.HashSet<>(courseGradeMapper.selectAttemptedCourseCodes(studentId));
+        views.forEach(view -> view.setRetake(attempted.contains(view.getCourseCode())));
+        return views;
     }
 
     @Override
@@ -285,6 +306,12 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     private String plain(BigDecimal value) {
         return value.stripTrailingZeros().toPlainString();
+    }
+
+    /** 历史最高分是否已达及格线；无成绩返回 false */
+    private boolean isPassedScore(BigDecimal bestScore) {
+        BigDecimal passingScore = selectionProperties.getPassingScore();
+        return bestScore != null && passingScore != null && bestScore.compareTo(passingScore) >= 0;
     }
 
     /**
