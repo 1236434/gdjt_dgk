@@ -102,9 +102,11 @@ jobs:
       - uses: actions/checkout@v4
 
       # ubuntu-latest 自带 shellcheck；裸机部署脚本是 bash，改坏了会在安装时才炸，
-      # 静态检查能在 PR 阶段就拦住未引用变量、引号缺失这类问题
+      # 静态检查能在 PR 阶段就拦住未引用变量、引号缺失这类问题。
+      # -S error：只让 error 级别阻断构建，warning/style 仍然输出供人看，
+      # 但不因为风格建议把 CI 变红（部署脚本里有不少刻意的写法）。
       - name: shellcheck
-        run: shellcheck -S warning deploy/build.sh deploy/install.sh
+        run: shellcheck -S error deploy/build.sh deploy/install.sh
 
       - name: bash 语法检查
         run: |

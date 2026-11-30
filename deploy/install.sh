@@ -70,7 +70,7 @@ systemctl restart "$SERVICE"
 
 echo "==> 7/7 等待服务就绪"
 # 后端启动要连库 + 播种学期字典，给到 60 秒；起不来就把最近日志打出来，不用再手敲 journalctl
-for i in $(seq 1 30); do
+for i in {1..30}; do
     if curl -fsS -o /dev/null "http://127.0.0.1:8080/api/health" 2>/dev/null; then
         echo "    后端已就绪（/api/health 返回 200）"
         break

@@ -1,12 +1,15 @@
 version: 2
 updates:
+  # 只提 minor / patch，大版本（Spring Boot 4、POI 6、Vue 4 这类破坏性升级）
+  # 一律忽略：项目要的是稳定可复现，不是每次都跟着大版本重构。
+  # 需要跨大版本时手工开分支做，比让机器人连开十几个 PR 清爽得多。
+
   # 后端依赖：Spring Boot、MyBatis-Plus、POI、jjwt
   - package-ecosystem: maven
     directory: /backend
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(deps)"
     groups:
@@ -19,14 +22,16 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # 前端依赖：Vue、Element Plus、Vite、Vitest
   - package-ecosystem: npm
     directory: /frontend
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(deps)"
     groups:
@@ -42,8 +47,7 @@ updates:
           - "eslint*"
           - "@vitejs*"
     ignore:
-      # Element Plus 有按需引入的组件名生成逻辑，大版本升级要人工验证
-      - dependency-name: "element-plus"
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
   # GitHub Actions 本身
@@ -51,5 +55,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(ci)"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

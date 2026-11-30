@@ -19,8 +19,14 @@ mkdir -p "$OUT"
 echo "==> 构建后端（跳过测试，测试请在 CI 或本地单独跑）"
 cd "$ROOT/backend"
 "$MVN" -B -DskipTests clean package
-# 只认可执行 jar，不要 .original（那是未重新打包的瘦 jar）
-JAR=$(ls target/course-system-*.jar | grep -v '\.original$' | head -1)
+# 只认可执行 jar，不要 .original（那是未重新打包的瘦 jar）。
+# 用 find -print -quit 而不是 ls | grep | head：head 提前关管道会让 grep 收到
+# SIGPIPE，配合 set -o pipefail 会误判为构建失败。
+JAR=$(find target -maxdepth 1 -name 'course-system-*.jar' ! -name '*.original' -print -quit)
+if [ -z "$JAR" ]; then
+    echo "没有找到可执行 jar，请确认 mvn package 是否成功" >&2
+    exit 1
+fi
 cp "$JAR" "$OUT/app.jar"
 
 echo "==> 构建前端"
