@@ -1,7 +1,7 @@
 # 线上选课系统
 
 <p>
-  <a href="https://github.com/OWNER/course-system/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/OWNER/course-system/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/1236434/gdjt_dgk/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/1236434/gdjt_dgk/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="License" src="https://img.shields.io/badge/License-MIT-blue.svg">
   <img alt="Java" src="https://img.shields.io/badge/Java-17-orange.svg">
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-3.3.5-6DB33F.svg">

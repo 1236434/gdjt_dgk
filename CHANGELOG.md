@@ -64,4 +64,4 @@
 - 学期切换无预约生效或二次确认，误操作只能切回
 - 重修次数不设上限，也不区分「补考」与「重修班」
 
-[1.0.0]: https://github.com/your-name/course-system/releases/tag/v1.0.0
+[1.0.0]: https://github.com/1236434/gdjt_dgk/releases/tag/v1.0.0
