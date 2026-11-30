@@ -21,8 +21,8 @@
         <java.version>17</java.version>
         <!-- 新增：显式指定 Lombok 最新版本以兼容高版本 JDK -->
         <lombok.version>1.18.48</lombok.version>
-        <mybatis-plus.version>3.5.7</mybatis-plus.version>
-        <jjwt.version>0.11.5</jjwt.version>
+        <mybatis-plus.version>3.5.18.1</mybatis-plus.version>
+        <jjwt.version>0.13.0</jjwt.version>
         <springdoc.version>2.6.0</springdoc.version>
         <poi.version>5.2.5</poi.version>
     </properties>
