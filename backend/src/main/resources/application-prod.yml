@@ -1,0 +1,25 @@
+# 生产环境：关闭 SQL 打印，连接池按抢课峰值调优
+# 启动方式：SPRING_PROFILES_ACTIVE=prod + DB_URL / DB_USERNAME / DB_PASSWORD / JWT_SECRET 等环境变量
+
+spring:
+  datasource:
+    hikari:
+      pool-name: CourseProdPool
+      # 抢课瞬间大量请求会先排队在连接池上，池子太小会把等待时间放大成接口超时
+      maximum-pool-size: 30
+      minimum-idle: 10
+      # 拿不到连接时最多等 3 秒就快速失败，避免请求线程长时间堆积
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      # 连接被占用超过 20 秒打日志，用于发现未关闭连接/长事务
+      leak-detection-threshold: 20000
+
+# 不配置 log-impl，MyBatis 默认不打印 SQL
+logging:
+  level:
+    root: info
+    com.example.course: info
+    org.springframework.web: warn
+  file:
+    name: logs/course-system.log

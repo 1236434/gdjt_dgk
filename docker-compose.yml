@@ -1,0 +1,82 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: course-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: course_system
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动时自动执行：01 建表（不删表），02 演示数据（可去掉）
+      # 已有库升级请手工执行 database/migration/ 下的脚本
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: ./backend
+    container_name: course-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://mysql:3306/course_system?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: root
+      DB_PASSWORD: root
+      # 必须替换：长度至少 32 字节，否则 HS256 签名会失败
+      JWT_SECRET: please-change-this-to-a-random-secret-with-32-bytes
+      JWT_EXPIRATION: "86400000"
+      MAX_CREDITS: "30"
+      # 当前学期：仅作为首次启动的兜底值。
+      # 执行过 v7 迁移后，运行期改学期请用管理端「学期管理」页，改这里需要重启才生效。
+      CURRENT_TERM: "2025-2026-1"
+      # 先修课成绩及格线，先修课最高分达到该值才视为已修
+      PASSING_SCORE: "60"
+      # 选课开放窗口，留空表示不限制
+      ENROLL_START: ""
+      ENROLL_END: ""
+      # 退课截止时间，留空表示不限制；示例：2026-12-31T23:59:59
+      CANCEL_DEADLINE: ""
+      # 选课接口限流：capacity 次请求，refill-seconds 秒补满
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_CAPACITY: "10"
+      RATE_LIMIT_REFILL_SECONDS: "10"
+      # 学生自助注册：教师 / 管理员账号仍需教务创建
+      # requires-approval 为 true 时，新注册账号需管理员在用户管理里启用后才能登录
+      REGISTER_ENABLED: "true"
+      REGISTER_REQUIRES_APPROVAL: "false"
+      REGISTER_DEFAULT_DEPARTMENT: "未分配"
+      # 登录失败锁定：连续失败次数与锁定时长（分钟）
+      LOGIN_MAX_FAILURES: "5"
+      LOGIN_LOCK_MINUTES: "10"
+      # 接口文档：本地演示开着，正式对外部署建议改成 "false"
+      SWAGGER_ENABLED: "true"
+      # 操作审计：默认开启
+      AUDIT_ENABLED: "true"
+      # 审计保留天数，0 表示永久保留（不再自动清理）
+      AUDIT_RETENTION_DAYS: "365"
+      AUDIT_CLEANUP_CRON: "0 30 3 * * *"
+      AUDIT_CLEANUP_BATCH_SIZE: "1000"
+      TZ: Asia/Shanghai
+    depends_on:
+      mysql:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+  frontend:
+    build: ./frontend
+    container_name: course-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql-data:

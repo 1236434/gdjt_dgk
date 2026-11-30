@@ -1,0 +1,23 @@
+# 测试环境配置：不依赖本机固定密码，可用环境变量覆盖
+#   TEST_DB_URL / TEST_DB_USERNAME / TEST_DB_PASSWORD
+# 注意：集成测试会直接连真实 MySQL 并读写数据，请指向一个可以随意清空的库。
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:mysql://localhost:3306/course_system?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${TEST_DB_USERNAME:root}
+    password: ${TEST_DB_PASSWORD:root}
+
+jwt:
+  secret: ${TEST_JWT_SECRET:integration-test-secret-key-with-more-than-32-bytes}
+
+# 默认不写审计日志：审计用独立事务提交，测试里会残留到开发库；
+# 只有 AuditLogTest 通过 properties 单独打开。
+audit:
+  enabled: false
+
+course:
+  selection:
+    # 测试里不允许有退课截止时间，否则退课相关用例会受当前时间影响
+    cancel-deadline: ""
+    rate-limit:
+      enabled: false

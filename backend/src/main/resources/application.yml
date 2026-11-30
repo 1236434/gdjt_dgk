@@ -1,0 +1,105 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: course-system
+  # 默认开发环境；生产用 SPRING_PROFILES_ACTIVE=prod 覆盖
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://localhost:3306/course_system?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD}
+  jackson:
+    time-zone: Asia/Shanghai
+    # 仅作用于 java.util.Date；LocalDateTime 等 java.time 类型的格式见 JacksonConfig
+    date-format: yyyy-MM-dd HH:mm:ss
+  servlet:
+    multipart:
+      # 成绩 CSV 批量导入，单文件 5MB、单次请求 6MB 足够
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+mybatis-plus:
+  type-aliases-package: com.example.course.entity
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    # 不在此处配置 log-impl：开发环境在 application-dev.yml 打开 SQL 日志，生产默认关闭
+  global-config:
+    db-config:
+      id-type: auto
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+# 日志每行带上 traceId（由 TraceIdFilter 写入 MDC）：用户报错时凭错误编号可直接定位整条请求链路。
+# 不在请求线程里（启动阶段、定时任务）时显示 none。
+# 注意 logback 的写法是 %X{key:-default}，只写 %X{traceId:-} 的默认值是空串，会打出空方括号。
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-none}] %logger{40} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-none}] %logger{40} - %msg%n"
+
+# 接口文档：/api/swagger-ui.html、原始 JSON 在 /api/v3/api-docs
+# 对外网暴露的部署可用 SWAGGER_ENABLED=false 关掉
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+    display-request-duration: true
+
+# 操作审计：默认开启；纯演示 / 存储受限的环境可用 AUDIT_ENABLED=false 关掉
+audit:
+  enabled: ${AUDIT_ENABLED:true}
+  # 审计日志保留天数：0 表示永久保留（不自动删除）。默认一年，够覆盖一个完整学年。
+  # 学校合规要求更长时改成 1095（三年）或 0；改完可以调 POST /admin/audit-logs/cleanup 立即生效。
+  retention-days: ${AUDIT_RETENTION_DAYS:365}
+  # 每天凌晨 3:30 清理一次（秒 分 时 日 月 周）
+  cleanup-cron: ${AUDIT_CLEANUP_CRON:0 30 3 * * *}
+  # 单批删除条数，避免一条 DELETE 长时间锁表
+  cleanup-batch-size: ${AUDIT_CLEANUP_BATCH_SIZE:1000}
+
+security:
+  login:
+    # 同一账号连续失败多少次后锁定，以及锁定时长（分钟）
+    max-failures: ${LOGIN_MAX_FAILURES:5}
+    lock-minutes: ${LOGIN_LOCK_MINUTES:10}
+  register:
+    # 学生自助注册。教师 / 管理员账号永远只能由教务创建
+    enabled: ${REGISTER_ENABLED:true}
+    # true 时新账号需要管理员在用户管理里启用后才能登录（教务场景建议开启）
+    requires-approval: ${REGISTER_REQUIRES_APPROVAL:false}
+    # 注册时没填院系就落到这里
+    default-department: ${REGISTER_DEFAULT_DEPARTMENT:未分配}
+
+course:
+  selection:
+    # 当前学期：选课、课表、学分统计、看板默认都按它过滤
+    current-term: ${CURRENT_TERM:2025-2026-1}
+    # 单学期可选学分上限，超过后选课会被拒绝
+    max-credits: ${MAX_CREDITS:30}
+    # 先修课成绩及格线：成绩表中先修课最高分达到该值才视为「已修」
+    passing-score: ${PASSING_SCORE:60}
+    # 选课开放窗口，格式 2026-09-01T08:00:00，留空表示不限制
+    enroll-start: ${ENROLL_START:}
+    enroll-end: ${ENROLL_END:}
+    # 退课截止时间，格式 2026-12-31T23:59:59，留空表示不限制退课
+    cancel-deadline: ${CANCEL_DEADLINE:}
+    # 选课接口限流：令牌桶容量 capacity，refill-seconds 秒补满
+    rate-limit:
+      enabled: ${RATE_LIMIT_ENABLED:true}
+      capacity: ${RATE_LIMIT_CAPACITY:10}
+      refill-seconds: ${RATE_LIMIT_REFILL_SECONDS:10}

@@ -1,0 +1,15 @@
+# 开发环境：打印 SQL 便于排查，默认使用本地 MySQL
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+spring:
+  datasource:
+    hikari:
+      pool-name: CourseDevPool
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+logging:
+  level:
+    com.example.course: debug

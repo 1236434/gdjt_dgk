@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  # 手动触发，方便在分支上单独跑一次
+  workflow_dispatch:
+
+# 同一分支的新提交取消上一次未跑完的任务，省额度也省等待
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: 后端测试（MySQL 8）
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: course_system
+        ports:
+          - 3306:3306
+        # 容器起来了不等于能连，必须等 mysqld 真正就绪
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+
+      - name: 初始化数据库结构与演示数据
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot -proot < database/schema.sql
+          mysql -h 127.0.0.1 -P 3306 -uroot -proot < database/seed.sql
+
+      - name: 运行集成测试
+        working-directory: backend
+        env:
+          TEST_DB_URL: jdbc:mysql://127.0.0.1:3306/course_system?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+          TEST_DB_USERNAME: root
+          TEST_DB_PASSWORD: root
+        run: mvn -B test
+
+      - name: 上传测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/target/surefire-reports/
+          # 没跑出报告时不要因为找不到文件而让 job 失败
+          if-no-files-found: ignore
+
+  frontend:
+    name: 前端 lint 与构建
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装依赖
+        working-directory: frontend
+        # 用 ci 而不是 install：严格按 lock 文件还原，避免「本地能过 CI 不过」
+        run: npm ci
+
+      - name: 代码检查
+        working-directory: frontend
+        run: npm run lint
+
+      - name: 生产构建
+        working-directory: frontend
+        run: npm run build

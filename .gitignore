@@ -1,0 +1,19 @@
+# Maven / Java
+backend/target/
+*.class
+
+# 后端运行日志（prod profile 写到 logs/）
+backend/logs/
+logs/
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/auto-imports.d.ts
+frontend/components.d.ts
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+*.log
