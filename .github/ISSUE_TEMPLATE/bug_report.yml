@@ -1,0 +1,96 @@
+name: Bug 报告
+description: 功能异常、报错、界面显示错误
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量把复现路径写完整 —— 能稳定复现的问题，基本都能定位到。
+        **安全问题请勿在此提交**，请看 [SECURITY.md](../blob/main/SECURITY.md)。
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 已搜索现有 issue，没有重复
+          required: true
+        - label: 已执行过 `database/migration/` 下的迁移脚本（老库升级场景）
+          required: false
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 发生了什么，和你期望的有什么不同
+      placeholder: 学生选课时提示 500，但课程名额充足、时间也不冲突。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从登录开始一步步写，带上角色和学期
+      placeholder: |
+        1. 用 student1 / 123456 登录
+        2. 进入「选课」，学期选 2025-2026-1
+        3. 点击 CS101 的「选课」
+        4. 提示「服务器内部错误」，点击详情看到 traceId
+    validations:
+      required: true
+
+  - type: input
+    id: trace-id
+    attributes:
+      label: traceId
+      description: 错误弹窗里的「错误编号」，或响应头 `X-Request-Id`。有它就能直接从日志定位到这一条请求
+      placeholder: 9f2c1a7b4e8d0356
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: 出问题的角色
+      multiple: true
+      options:
+        - 学生
+        - 教师
+        - 管理员
+        - 未登录 / 登录前
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+      placeholder: 应该选课成功，并在「我的课表」里出现。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deploy
+    attributes:
+      label: 部署方式
+      options:
+        - Docker Compose
+        - 本地开发（mvn spring-boot:run + npm run dev）
+        - 裸机部署（systemd + Nginx）
+        - 其他 / 不确定
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: 环境版本
+      description: JDK / Node / MySQL / 浏览器版本，以及是否有自定义环境变量（如 `ALLOW_RETAKE_AFTER_PASS`）
+      placeholder: JDK 17.0.11 / Node 20.11 / MySQL 8.0.36 / Chrome 131
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图
+      description: 后端日志（按 traceId 过滤后的那段最有用）或界面截图，可直接粘贴
+      render: shell

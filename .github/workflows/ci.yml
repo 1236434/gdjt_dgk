@@ -94,3 +94,19 @@ jobs:
       - name: 生产构建
         working-directory: frontend
         run: npm run build
+
+  deploy-scripts:
+    name: 部署脚本静态检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ubuntu-latest 自带 shellcheck；裸机部署脚本是 bash，改坏了会在安装时才炸，
+      # 静态检查能在 PR 阶段就拦住未引用变量、引号缺失这类问题
+      - name: shellcheck
+        run: shellcheck -S warning deploy/build.sh deploy/install.sh
+
+      - name: bash 语法检查
+        run: |
+          bash -n deploy/build.sh
+          bash -n deploy/install.sh

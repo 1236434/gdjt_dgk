@@ -1,6 +1,43 @@
 # 线上选课系统
 
+<p>
+  <a href="https://github.com/OWNER/course-system/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/OWNER/course-system/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-blue.svg">
+  <img alt="Java" src="https://img.shields.io/badge/Java-17-orange.svg">
+  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-3.3.5-6DB33F.svg">
+  <img alt="Vue" src="https://img.shields.io/badge/Vue-3-42B883.svg">
+  <img alt="MySQL" src="https://img.shields.io/badge/MySQL-8.0-4479A1.svg">
+  <img alt="PRs Welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg">
+</p>
+
 一个前后端分离的高校选课系统：学生自助注册后按学期选课 / 退课 / 查课表与成绩，教师查看自己的课程、名单并录入成绩，管理员维护课程、先修关系、成绩、账号与选课窗口，并有数据看板与批量导入导出。课程按学期开设，同一门课可在不同学期重复开班，选课、课表、学分与看板都按学期隔离；学期字典可在管理端维护并一键切换当前学期。每个请求都带链路编号（traceId），线上报错时凭编号即可定位整条日志。
+
+![选课页](docs/screenshots/enrollment.png)
+
+<details>
+<summary>更多截图（课表 / 成绩 / 看板 / 学期管理 / 审计）</summary>
+
+| 我的课表（网格 + 导出 ics） | 我的成绩（重修标记） |
+| --- | --- |
+| ![课表](docs/screenshots/timetable.png) | ![成绩](docs/screenshots/grades.png) |
+
+| 数据看板（按学期统计） | 学期管理（一键切换当前学期） |
+| --- | --- |
+| ![看板](docs/screenshots/dashboard.png) | ![学期](docs/screenshots/semesters.png) |
+
+| 成绩管理（批量导入 / 导出） | 操作审计（可按 traceId 追溯） |
+| --- | --- |
+| ![成绩管理](docs/screenshots/admin-grades.png) | ![审计](docs/screenshots/audit.png) |
+
+</details>
+
+## 目录
+
+- [技术栈](#技术栈) · [目录结构](#目录结构) · [功能](#功能)
+- [快速开始](#快速开始)（Docker / 本地开发 / 裸机部署）
+- [配置项](#配置项) · [接口一览](#接口一览) · [关键设计](#关键设计)
+- [测试](#测试) · [代码检查与 CI](#代码检查与-ci) · [已知限制](#已知限制)
+- [贡献](#贡献) · [许可](#许可)
 
 ## 技术栈
 
@@ -10,7 +47,7 @@
 | 前端 | Vue 3、Vite 6、Pinia、Vue Router 4、Element Plus 2（按需引入 + 路由懒加载） |
 | 构建 | Maven（JDK 17）、npm |
 | 质量 | ESLint 9（flat config + eslint-plugin-vue）、GitHub Actions |
-| 部署 | Docker Compose（MySQL + 后端 + Nginx 静态站） |
+| 部署 | Docker Compose（MySQL + 后端 + Nginx 静态站）、裸机 systemd + Nginx |
 
 ## 目录结构
 
@@ -372,7 +409,7 @@ npm run lint:fix    # 自动修可修的部分
 | job | 内容 |
 | --- | --- |
 | `backend` | 起 MySQL 8 service → 执行 `schema.sql` + `seed.sql` → `mvn -B test`，surefire 报告作为 artifact 上传 |
-| `frontend` | `npm ci` → `npm run lint` → `npm run build` |
+| `frontend` | `npm ci` → `npm run lint` → `npm run test` → `npm run build` |
 
 同一分支的新提交会取消上一次未完成的运行。CI 里用 `npm ci` 严格按 `package-lock.json` 还原，避免「本地能过、CI 不过」。
 
@@ -385,3 +422,16 @@ npm run lint:fix    # 自动修可修的部分
 - **成绩导入的 Excel 限制**：只读第一个工作表、只取前 4 列、不解析合并单元格与批注；单次仍受 1000 行 / 2MB 限制。学号超过 15 位时 Excel 自身就会用双精度存数字而丢精度，这类学号请把单元格设为文本再填。
 - **学期切换没有二次校验窗口**：管理员切换当前学期会立即对所有学生生效，误操作只能切回去。如果有「换届期」需求，可以给学期字典加一个预约生效时间字段。
 - **重修次数不设上限，也不区分「补考」与「重修班」**：系统只记录第几次修读，统计取最高分。需要「最多重修 2 次」或「补考按 60 分记」这类校规时，要在选课校验和成绩录入两处各加一条规则；现在的模型没有字段承载「补考」这个身份。
+
+## 贡献
+
+欢迎提 issue 与 PR。动手前请先读 [CONTRIBUTING.md](CONTRIBUTING.md)：环境要求、提交前必跑的命令、数据库改动必须「`schema.sql` + 幂等迁移脚本」成对出现，以及提交信息格式。
+
+- 报 Bug 请带上**请求的 traceId**（错误响应体里的 `traceId` 或响应头 `X-Request-Id`），后端日志按它一行就能捞全。
+- 安全问题不要开公开 issue，见 [SECURITY.md](SECURITY.md)，里面有部署方的安全清单。
+- 版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 许可
+
+[MIT](LICENSE)。用于课程设计、毕业设计、校内试运行都可以，不需要额外授权；二次分发请保留版权声明。
+

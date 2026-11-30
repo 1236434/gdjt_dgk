@@ -1,0 +1,55 @@
+version: 2
+updates:
+  # 后端依赖：Spring Boot、MyBatis-Plus、POI、jjwt
+  - package-ecosystem: maven
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      # Spring 全家桶版本必须一致，拆开升会互相不兼容
+      spring:
+        patterns:
+          - "org.springframework*"
+      # 小版本补丁合并成一个 PR，避免刷屏
+      minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  # 前端依赖：Vue、Element Plus、Vite、Vitest
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      vue:
+        patterns:
+          - "vue*"
+          - "pinia"
+          - "@vue*"
+      tooling:
+        patterns:
+          - "vite*"
+          - "vitest*"
+          - "eslint*"
+          - "@vitejs*"
+    ignore:
+      # Element Plus 有按需引入的组件名生成逻辑，大版本升级要人工验证
+      - dependency-name: "element-plus"
+        update-types: ["version-update:semver-major"]
+
+  # GitHub Actions 本身
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(ci)"
