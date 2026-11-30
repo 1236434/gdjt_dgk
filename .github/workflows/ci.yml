@@ -33,7 +33,7 @@ jobs:
           --health-retries=20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 安装 JDK 17
         uses: actions/setup-java@v4
@@ -69,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 安装 Node 20
         uses: actions/setup-node@v4
@@ -99,7 +99,7 @@ jobs:
     name: 部署脚本静态检查
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # ubuntu-latest 自带 shellcheck；裸机部署脚本是 bash，改坏了会在安装时才炸，
       # 静态检查能在 PR 阶段就拦住未引用变量、引号缺失这类问题
