@@ -1,0 +1,46 @@
+[Unit]
+Description=课程选课系统后端（Spring Boot）
+Documentation=https://github.com/your-org/dgk
+# MySQL 在别的机器上时把 mysql.service 去掉，只留网络就绪
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=coursys
+Group=coursys
+WorkingDirectory=/opt/course-system
+
+# 所有密钥都放这里，不要写进 unit 或代码；文件权限建议 600 root:coursys
+EnvironmentFile=/etc/course-system/app.env
+
+# 堆不要超过物理内存的一半，给操作系统和 MySQL 留空间。
+# 抢课时段主要吃连接与线程，不是吃堆，所以 1G 通常够用。
+ExecStart=/usr/bin/java -Xms512m -Xmx1024m -XX:+HeapDumpOnOutOfMemoryError \
+    -XX:HeapDumpPath=/opt/course-system/logs \
+    -jar /opt/course-system/app.jar --spring.profiles.active=prod
+
+# JVM 收到 SIGTERM 会以 143 退出，systemd 默认把它当成失败
+SuccessExitStatus=143
+
+Restart=on-failure
+RestartSec=5
+# 反复重启时别无限刷：5 分钟内超过 5 次就放弃，交给人看日志
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+# 日志统一进 journald（journalctl -u course-system -f）；
+# 应用自己还会写一份 logs/course-system.log，便于直接 tail 或给运维打包
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=course-system
+
+# 基础加固：应用只需要读自己的 jar、写自己的 logs 目录
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/course-system/logs
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,80 @@
+# 课程选课系统 · Nginx 站点配置示例
+#
+# 放到 /etc/nginx/conf.d/course-system.conf，改完 nginx -t 再 reload。
+# 前置约定：前端静态文件在 /var/www/course-system，后端监听 127.0.0.1:8080（context-path=/api）。
+# 下面的证书部分留空，正式环境请配 HTTPS —— 学生登录发的是明文密码，纯 HTTP 不可接受。
+
+upstream course_backend {
+    server 127.0.0.1:8080;
+    # 后端只在本机监听就够；如果拆成多台应用服务器，在这里加 server 行
+    keepalive 32;
+}
+
+server {
+    listen 80;
+    server_name course.example.edu.cn;
+
+    # 配好证书后打开这两行，并保留下面 443 段的配置
+    # listen 443 ssl http2;
+    # ssl_certificate /etc/letsencrypt/live/course.example.edu.cn/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/course.example.edu.cn/privkey.pem;
+
+    root /var/www/course-system;
+    index index.html;
+
+    # 前端构建产物是带 hash 的文件名，压缩收益明显
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    # 上传成绩 Excel：后端限制 5MB，这里留一点余量，否则会先被 Nginx 拦成 413
+    client_max_body_size 8m;
+
+    # 安全响应头：前端没用到内联脚本，可以直接上较严的 CSP
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    # 带 hash 的静态资源可以长期缓存
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+    }
+
+    # index.html 绝不能缓存，否则发新版本后学生还在跑旧代码
+    location = /index.html {
+        add_header Cache-Control "no-store";
+    }
+
+    # 后端接口：context-path 是 /api，这里不加尾斜杠，原样透传
+    location /api/ {
+        proxy_pass http://course_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+
+        # 只传 $remote_addr，不用 $proxy_add_x_forwarded_for：
+        # 后端按这个头取真实 IP 做注册限流与审计，如果保留客户端自带的值，
+        # 外部就能伪造 X-Forwarded-For 绕过限流、并在审计里嫁祸他人。
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # 抢课时段接口本身很快，超时给短一些，避免请求堆积
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+    }
+
+    # 前端是 history 路由，刷新子路径要回退到 index.html
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # 不暴露隐藏文件
+    location ~ /\. {
+        deny all;
+    }
+}

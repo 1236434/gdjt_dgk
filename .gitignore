@@ -17,3 +17,7 @@ frontend/components.d.ts
 .vscode/
 .DS_Store
 *.log
+
+# 部署产物（体积大，由 build.sh 生成）
+deploy/release/
+deploy/*.tar.gz

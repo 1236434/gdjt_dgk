@@ -46,6 +46,7 @@ dgk/
 │   ├── seed.sql             演示数据（INSERT IGNORE，可反复执行）
 │   ├── reset-local.sql      本地清库（⚠️ 会 DROP 全部表）
 │   └── migration/           已有库的增量升级脚本（v2 教师与先修、v3 成绩、v4 账号状态、v5 审计、v6 学期维度、v7 学期字典、v8 重修留痕）
+├── deploy/                  裸机部署（build.sh 打包、install.sh 安装、systemd 单元、Nginx 配置、运行手册）
 ├── .github/workflows/ci.yml  CI：后端集成测试 + 前端 lint / 单测 / build
 └── docker-compose.yml
 ```
@@ -115,7 +116,7 @@ docker compose up --build
 
    - **已有库升级**：执行 `database/migration/` 下按日期命名的脚本，脚本都是幂等的，可反复执行。
      按顺序执行 `2026-11-30-v2-teacher-and-prerequisite.sql`、`2026-11-30-v3-grade.sql`、
-     `2026-11-30-v4-user-status.sql`、`2026-11-30-v5-audit-log.sql`、`2026-11-30-v6-term.sql`
+     `2026-11-30-v4-user-status.sql`、`2026-11-30-v5-audit-log.sql`、`2026-11-30-v6-term.sql`、
      `2026-11-30-v7-semester.sql`、`2026-11-30-v8-retake.sql` 即可从旧版本升级到当前结构。**v6 会把已有课程回填到脚本里写的学期**，
      执行前请把脚本中的 `2025-2026-1` 改成你的实际学期，并与 `CURRENT_TERM` 保持一致。
      **v7 会建学期字典并把课程里已出现的学期补登记进去**，执行后重启后端即可；
@@ -148,6 +149,20 @@ docker compose up --build
    ```
 
    访问 <http://localhost:5173>，Vite 已配置 `/api` 代理到 `localhost:8080`。
+
+### 方式三：裸机部署（systemd + Nginx）
+
+学校给一台 Linux 服务器、没有 Docker 时走这套：
+
+```bash
+bash deploy/build.sh                  # 开发机 / CI：打出 jar + 前端静态文件 + 数据库脚本
+scp deploy/course-system-release.tar.gz user@server:/tmp/
+# 服务器上解压后
+sudo bash install.sh                  # 建用户、装 jar 与静态文件、装 systemd 单元并启动
+```
+
+`deploy/` 里给了 systemd 单元、Nginx 站点配置、环境变量模板和一份完整的运行手册
+（[`deploy/README.md`](deploy/README.md)），包含首次部署、升级、回滚、备份与常见故障排查。
 
 ### 测试账号
 
